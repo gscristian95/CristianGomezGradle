@@ -1,8 +1,13 @@
 package com.cristiangomez.tema4maven;
 
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 
+import java.util.ArrayList;
 import java.util.InputMismatchException;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -12,6 +17,7 @@ public class Main {
         final String TOKEN = "PEGA_AQUI_TU_TOKEN"; // El TOKEN no es necesario para interactuar con modelos locales
         String debate;
         int rondasDebate = 0; //Variable para las el número de rondas del debate
+        List<ChatMessage> history = new ArrayList<>();
 
         // Configuración del modelo A (A favor)
         var modelA = OpenAiChatModel.builder()
@@ -60,12 +66,11 @@ public class Main {
                     "Responde al siguiente debate en menos de 30 palabras: " +
                     debate;
 
-            //chat() permite enviarle "órdenes" y devuelve un String con la respuesta
-            String respuestaA = modelA.chat(promptA);
+            history.add(new UserMessage(promptA));
+            AiMessage respuesta = modelA.chat(history).aiMessage();
+            history.add(respuesta);
 
-            System.out.println("A FAVOR: " + respuestaA + "\n");
-            debate = respuestaA; // El debate ahora es lo que ha dicho A
-
+            System.out.println("A FAVOR: " + respuesta.text() + "\n");
 
             // TURNO B (EN CONTRA)
             System.out.println("(B) pensando...");
@@ -75,11 +80,12 @@ public class Main {
                     "Critica el siguiente debate en menos de 30 palabras: " +
                     debate;
 
-            //chat() permite enviarle "órdenes" y devuelve un String con la respuesta
-            String respuestaB = modelB.chat(promptB);
+            history.add(new UserMessage(promptB));
+            respuesta = modelB.chat(history).aiMessage();
+            history.add(respuesta);
 
-            System.out.println("EN CONTRA: " + respuestaB + "\n");
-            debate = respuestaB; // El tema ahora es lo que ha dicho B
+            System.out.println("EN CONTRA: " + respuesta.text() + "\n");
+
         }
     }
 }
