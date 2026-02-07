@@ -16,8 +16,12 @@ public class Main {
         Scanner sc = new Scanner(System.in);
         final String TOKEN = "PEGA_AQUI_TU_TOKEN"; // El TOKEN no es necesario para interactuar con modelos locales
         String debate;
-        int rondasDebate = 0; //Variable para las el número de rondas del debate
-        List<ChatMessage> history = new ArrayList<>();
+        int rondasDebate; //Variable para las el número de rondas del debate
+
+        // Listas para almacenar el historial de mensajes de cada IA
+        List<ChatMessage> historyA = new ArrayList<>();
+        List<ChatMessage> historyB = new ArrayList<>();
+
 
         // Configuración del modelo A (A favor)
         var modelA = OpenAiChatModel.builder()
@@ -31,6 +35,7 @@ public class Main {
                 .baseUrl("http://localhost:11434/v1")
                 .apiKey(TOKEN)
                 .modelName("llama3.1:8b")
+                .timeout(java.time.Duration.ofMinutes(5)) // Configuro un timeout más largo para evitar interrupciones durante el debate
                 .build();
 
         //Entrada de usuario
@@ -41,6 +46,12 @@ public class Main {
             try {
                 System.out.print("Indica el número de rondas para el debate: ");
                 rondasDebate = sc.nextInt();
+
+                //Valido el número de rondas
+                if (rondasDebate <= 0 || rondasDebate > 10) {
+                    System.out.println("Error. El número de rondas debe ser entre 1 y 10.");
+                    continue;
+                }
                 break;
             }catch (InputMismatchException e) {
                 System.out.println("Error. Introduce un número entero");
@@ -49,7 +60,19 @@ public class Main {
             }
         }
 
+        //Personalidad para la IA (A)
+        String promptA = "Eres un experto A FAVOR del siguiente tema de debate. " +
+                "Responde al siguiente debate en menos de 30 palabras: " +
+                debate;
 
+        //Personalidad para la IA (B)
+        String promptB = "Eres un experto EN CONTRA del siguiente tema de debate. " +
+                "Responde al siguiente debate en menos de 30 palabras: " +
+                debate;
+
+        // Agrego los mensajes iniciales al historial de cada IA
+        historyA.add(new UserMessage(promptA));
+        historyB.add(new UserMessage(promptB));
 
         //Muestro información del debate
         System.out.println("TEMA INICIAL: " + debate);
@@ -58,34 +81,33 @@ public class Main {
         // BUCLE DEL DEBATE
         for (int i = 1; i <= rondasDebate; i++) {
 
+            // Muestro el número de ronda y flujo del debate
+            System.out.println("RONDA " + i);
+
             //TURNO A (A FAVOR)
             System.out.println("(A) pensando...");
 
-            // Personalidad para la IA (A)
-            String promptA = "Eres un experto A FAVOR del siguiente tema de debate. " +
-                    "Responde al siguiente debate en menos de 30 palabras: " +
-                    debate;
+            AiMessage respuestaA = modelA.chat(historyA).aiMessage();
+            historyA.add(respuestaA);
 
-            history.add(new UserMessage(promptA));
-            AiMessage respuesta = modelA.chat(history).aiMessage();
-            history.add(respuesta);
-
-            System.out.println("A FAVOR: " + respuesta.text() + "\n");
+            System.out.println("A FAVOR: " + respuestaA.text() + "\n");
 
             // TURNO B (EN CONTRA)
             System.out.println("(B) pensando...");
 
-            // Personalidad para la IA (B)
-            String promptB = "Eres un experto EN CONTRA del siguiente tema de debate. " +
-                    "Critica el siguiente debate en menos de 30 palabras: " +
-                    debate;
+            // Obtener la última respuesta de A y añadirla al historial de B
+            respuestaA = (AiMessage) historyA.get(historyA.size() - 1);
+            historyB.add(new UserMessage("El otro debatiente dice: " + respuestaA.text()));
 
-            history.add(new UserMessage(promptB));
-            respuesta = modelB.chat(history).aiMessage();
-            history.add(respuesta);
+            AiMessage respuestaB = modelB.chat(historyB).aiMessage();
+            historyB.add(respuestaB);
 
-            System.out.println("EN CONTRA: " + respuesta.text() + "\n");
+            System.out.println("EN CONTRA: " + respuestaB.text() + "\n");
+
+            // Agrego la respuesta de B al historial de A para la siguiente ronda
+            historyA.add(new UserMessage("El otro debatiente dice: " + respuestaB.text()));
 
         }
+        sc.close(); // Cierro el Scanner al finalizar el debate
     }
 }
