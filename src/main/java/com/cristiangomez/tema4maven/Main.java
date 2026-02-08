@@ -28,14 +28,17 @@ public class Main {
                 .baseUrl("http://localhost:11434/v1")
                 .apiKey(TOKEN)
                 .modelName("gemma:2b")
+                .timeout(java.time.Duration.ofMinutes(5)) //Para evitar que el programa se quede colgado
                 .build();
+
+
 
         // Configuración del modelo B (B en contra)
         var modelB = OpenAiChatModel.builder()
                 .baseUrl("http://localhost:11434/v1")
                 .apiKey(TOKEN)
                 .modelName("llama3.1:8b")
-                .timeout(java.time.Duration.ofMinutes(5)) // Configuro un timeout más largo para evitar interrupciones durante el debate
+                .timeout(java.time.Duration.ofMinutes(5)) //Para evitar que el programa se quede colgado
                 .build();
 
         //Entrada de usuario
@@ -50,23 +53,25 @@ public class Main {
                 //Valido el número de rondas
                 if (rondasDebate <= 0 || rondasDebate > 10) {
                     System.out.println("Error. El número de rondas debe ser entre 1 y 10.");
-                    continue;
+                    continue; // Si el número de rondas no es válido, vuelvo a pedir la entrada
                 }
-                break;
+                break; // Si la entrada es válida, salgo del bucle
             }catch (InputMismatchException e) {
-                System.out.println("Error. Introduce un número entero");
+                System.out.println("Error. Por favor, introduce un número entero válido para las rondas.");
             }finally {
-                sc.nextLine();
+                sc.nextLine(); // Limpio buffer
             }
         }
 
         //Personalidad para la IA (A)
         String promptA = "Eres un experto A FAVOR del siguiente tema de debate. " +
+                "Asegúrate de argunmentar siempre a favor del tema, incluso si el otro debatiente presenta argumentos en contra. " +
                 "Responde al siguiente debate en menos de 30 palabras: " +
                 debate;
 
         //Personalidad para la IA (B)
         String promptB = "Eres un experto EN CONTRA del siguiente tema de debate. " +
+                "Asegúrate de argunmentar siempre en contra del tema, incluso si el otro debatiente presenta argumentos a favor. " +
                 "Responde al siguiente debate en menos de 30 palabras: " +
                 debate;
 
@@ -87,25 +92,30 @@ public class Main {
             //TURNO A (A FAVOR)
             System.out.println("(A) pensando...");
 
+            // Obtengo la respuesta de A y la agrego a su historial
             AiMessage respuestaA = modelA.chat(historyA).aiMessage();
             historyA.add(respuestaA);
 
+            // Muestro la respuesta de A
             System.out.println("A FAVOR: " + respuestaA.text() + "\n");
 
             // TURNO B (EN CONTRA)
             System.out.println("(B) pensando...");
 
-            // Obtener la última respuesta de A y añadirla al historial de B
-            respuestaA = (AiMessage) historyA.get(historyA.size() - 1);
-            historyB.add(new UserMessage("El otro debatiente dice: " + respuestaA.text()));
+            // Agrego la respuesta de A al historial de B para que pueda debatirla en su respuesta
+            historyB.add(new UserMessage("El otro debatiente dice: " + respuestaA.text() +
+                    "asegurate de debatir esta afirmación en tu respuesta."));
 
+            // Obtengo la respuesta de B y la agrego a su historial
             AiMessage respuestaB = modelB.chat(historyB).aiMessage();
             historyB.add(respuestaB);
 
+            // Muestro la respuesta de B
             System.out.println("EN CONTRA: " + respuestaB.text() + "\n");
 
             // Agrego la respuesta de B al historial de A para la siguiente ronda
-            historyA.add(new UserMessage("El otro debatiente dice: " + respuestaB.text()));
+            historyA.add(new UserMessage("El otro debatiente dice: " + respuestaB.text() +
+                    "asegurate de debatir esta afirmación en tu respuesta."));
 
         }
         sc.close(); // Cierro el Scanner al finalizar el debate
