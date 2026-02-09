@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.cristiangomez.tema4maven"
-version = "1.0-SNAPSHOT"
+version = "0.0.1"
 
 repositories {
     mavenCentral()
@@ -33,6 +33,10 @@ tasks.test {
 // CONFIGURACIÓN DE LA APLICACIÓN
 application {
     mainClass.set("com.cristiangomez.tema4maven.Main")
+}
+
+tasks.named<JavaExec>("run") {
+    standardInput = System.`in`
 }
 
 //Tarea: ¿Esta Ollama vivo?
